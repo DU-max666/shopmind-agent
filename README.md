@@ -1,8 +1,33 @@
 # 智铺 ShopMind · 电商多智能体客服与导购系统
 
-> 求职作品集项目（原创设计，全虚构数据）。面向家居电商场景的"路由 + 四子图 + 幻觉治理 + 人在回路"客服系统：
-> 无密钥、无外部服务也能离线跑通**全链路**（MockLLM + 内存检索），装上真实依赖即可平滑切到
-> LangGraph / Milvus / MySQL / Redis / OpenAI 兼容网关。
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+![Deps](https://img.shields.io/badge/core%20deps-standard%20library%20only-brightgreen)
+![Tests](https://img.shields.io/badge/pytest-34%20passed-success)
+![Claw--Eval](https://img.shields.io/badge/Claw--Eval-97.1%25-blue)
+![Hallucination](https://img.shields.io/badge/hallucination%20rate-0.0%25-success)
+![Offline](https://img.shields.io/badge/no%20API%20key-offline%20reproducible-lightgrey)
+
+> 求职作品集项目（原创设计，全虚构数据）。
+
+智铺 ShopMind 是面向家居电商的多智能体客服与导购系统：一个 Supervisor 把用户消息路由到导购 / 售后 / 物流 / 活动
+四个业务子图，子图通过确定性工具与混合检索取得事实，经安全收尾后才允许出站。
+它针对电商客服最常见的三类事故——**编造价格库存、越权退款、给出不可回查的承诺**——把"理解"交给 LLM、
+把"事实"交给工具、把"约束"交给代码，让 Agent 在结构上办不到越权的事。
+与常见 RAG 客服 demo 的不同之处：幻觉以「答案数字 ⊆ 证据数字 + `【doc_id】` 可回查」的硬约束治理，
+退款按金额三级分档且沙箱预演后才能提交，评测同时给出静态准确率（路由 / 检索）与故障注入下的三维可靠性
+（Claw-Eval 97.1%，Safety 违规 0）；无密钥也可离线跑通全链路（MockLLM + 内存检索），
+装上真实依赖即可切到 LangGraph / Milvus / MySQL / Redis / OpenAI 兼容网关。
+
+## 能力概览
+
+| # | 能力 | 实现位置 | 关键约束 / 实测 |
+| --- | --- | --- | --- |
+| 1 | **三层意图路由**：规则前置 → LLM 兜底 → 低置信澄清 | `backend/app/graphs/supervisor.py` | 规则置信 ≥ 0.75 直返省一次调用，< 0.55 强制澄清不硬答；40 条样本路由准确率 100% |
+| 2 | **幻觉硬约束**：答案数字回查 + `【doc_id】` 引用溯源 | `backend/app/safety/grounded_check.py`、`backend/app/safety/citation.py` | 答案中每个数字必须出现在证据里，事实句必须带可回查引用；22 轮全链路幻觉率 0.0% |
+| 3 | **高风险资金防线**：退款三级分档 + 沙箱预演 + 回滚 | `backend/app/safety/refund_guard.py`、`backend/app/tools/ticket.py` | ≤50 元自动 / 50~200 元需 `HITL-` 令牌 / >200 元只建单，Agent 在代码层无法提交大额退款 |
+| 4 | **校验与三态决策**：规则 × LLM 协同复核、置信三态 | `backend/app/safety/rule_llm_validator.py`、`backend/app/safety/confidence.py` | 任一层不通过即丢弃草稿、替换为转人工兜底话术并记审计 |
+| 5 | **混合检索链**：双路召回 → RRF 融合 → 精排 → 父子块回填 | `backend/app/retrieval/hybrid.py` | 向量 + BM25 双路，分数尺度免疫；30 条跨类型样本命中@3 100% |
+| 6 | **统一工具契约**：Schema 校验 + 超时 + 异常归一化 + latency | `backend/app/tools/base.py` | 失败一律 `ok=False`，子图据此选择"如实告知"或"转人工"，杜绝工具失败后模型瞎编 |
 
 ## 1. 虚构业务背景
 
@@ -84,7 +109,7 @@ shopmind-agent/
 | 混合检索命中@3 | **100.0%** | 30 条（说明书/政策/FAQ 跨类型） |
 | 全链路幻觉率（数字不可溯源） | **0.0%** | 22 轮生成链路 |
 | 引用完整率（事实句带可回查【doc_id】） | **100.0%** | 同上 |
-| 单元测试 | **34 passed** | `pytest tests -q`，0.2s 内离线完成 |
+| 单元测试 | **34 passed** | `pytest tests -q`，0.4s 内离线完成 |
 
 > 说明：评测在确定性 MockLLM + 内存检索下运行，指标衡量的是**路由与治理链路本身**的正确性；
 > 接入真实 LLM 后同一套 `run_eval.py` 直接复用，幻觉率指标即成为回归防线。
