@@ -78,3 +78,33 @@ def test_rollback_after_commit():
     assert back["status"] == "rolled_back"
     again = tool.run(action="commit_refund", rehearsal_id=rehearsal_id, confirm_token="HITL-OPS-004")
     assert again.ok  # 回滚后允许重新提交
+
+
+def test_tier_boundaries_are_inclusive():
+    """50 元仍自动、200 元仍沙箱，超出 1 分钱即升级。"""
+    assert refund_guard.decide_refund(50.0, settings=S).tier == refund_guard.TIER_AUTO
+    assert refund_guard.decide_refund(50.01, settings=S).tier == refund_guard.TIER_SANDBOX
+    assert refund_guard.decide_refund(200.0, settings=S).tier == refund_guard.TIER_SANDBOX
+    assert refund_guard.decide_refund(200.01, settings=S).tier == refund_guard.TIER_MANUAL
+
+
+def test_non_positive_amount_rejected():
+    for amount in (0.0, -1.0):
+        d = refund_guard.decide_refund(amount, settings=S)
+        assert d.tier == refund_guard.TIER_REJECT and "非法" in d.reason
+
+
+def test_sandbox_commit_with_unknown_rehearsal_fails_softly():
+    """预演快照不存在时不抛异常，按统一契约返回 failed。"""
+    tool = make_tool()
+    d = refund_guard.decide_refund(150.0, settings=S)
+    res = refund_guard.commit_refund(tool, d, rehearsal_id="RH99999",
+                                     confirm_token="HITL-OPS-005")
+    assert res["status"] == "failed"
+    assert "REHEARSAL_NOT_FOUND" in res["error"]
+
+
+def test_rollback_unknown_rehearsal_reports_failure():
+    back = refund_guard.rollback_refund(make_tool(), "RH40404")
+    assert back["status"] == "failed" and "REHEARSAL_NOT_FOUND" in back["error"]
+

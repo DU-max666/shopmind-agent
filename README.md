@@ -2,10 +2,14 @@
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![Deps](https://img.shields.io/badge/core%20deps-standard%20library%20only-brightgreen)
-![Tests](https://img.shields.io/badge/pytest-34%20passed-success)
+![Tests](https://img.shields.io/badge/pytest-124%20passed-success)
 ![Claw--Eval](https://img.shields.io/badge/Claw--Eval-97.1%25-blue)
 ![Hallucination](https://img.shields.io/badge/hallucination%20rate-0.0%25-success)
 ![Offline](https://img.shields.io/badge/no%20API%20key-offline%20reproducible-lightgrey)
+
+![界面截图](docs/assets/ui.png)
+
+<sub>Streamlit 演示端实拍：点击「导购推荐」场景后的完整链路——意图路由（来源/置信度）→ 子图工具调用 → 证据一致性校验 → 带 `【doc_id】` 可回查引用的答案，左侧实时工单账本与退款预演快照。</sub>
 
 > 求职作品集项目（原创设计，全虚构数据）。
 
@@ -95,7 +99,7 @@ shopmind-agent/
 ├── backend/prompts/         # 五个 Agent 系统提示词（.md）
 ├── scripts/init_kb.py       # 虚构知识库灌库（24 篇文档，评测/演示复用）
 ├── eval/                    # run_eval.py + claweval.py（三维智能体评测）+ 用例集
-├── tests/                   # 34 个离线单测（纯 stdlib + pytest）
+├── tests/                   # 124 个离线单测（纯 stdlib + pytest，0.6s 内跑完）
 ├── frontend/app.py          # Streamlit 全链路可视化演示
 └── deploy/                  # Dockerfile + docker-compose（api/mysql/redis/milvus/streamlit）
 ```
@@ -109,7 +113,7 @@ shopmind-agent/
 | 混合检索命中@3 | **100.0%** | 30 条（说明书/政策/FAQ 跨类型） |
 | 全链路幻觉率（数字不可溯源） | **0.0%** | 22 轮生成链路 |
 | 引用完整率（事实句带可回查【doc_id】） | **100.0%** | 同上 |
-| 单元测试 | **34 passed** | `pytest tests -q`，0.4s 内离线完成 |
+| 单元测试 | **124 passed** | `pytest tests -q`，0.6s 内离线完成 |
 
 > 说明：评测在确定性 MockLLM + 内存检索下运行，指标衡量的是**路由与治理链路本身**的正确性；
 > 接入真实 LLM 后同一套 `run_eval.py` 直接复用，幻觉率指标即成为回归防线。
@@ -146,7 +150,7 @@ shopmind-agent/
 python -m scripts.init_kb        # 灌库冒烟：24 篇文档 → 89 检索块
 python eval/run_eval.py          # 复现上表指标
 python eval/claweval.py          # Claw-Eval 三维智能体评测（含故障注入）
-python -m pytest tests -q        # 34 个单测
+python -m pytest tests -q        # 124 个单测（检索/幻觉校验/引用/退款守卫/置信/路由/工具/记忆）
 
 # 1) 完整安装
 pip install -r requirements.txt
@@ -157,8 +161,8 @@ uvicorn backend.app.main:app --port 8000
 curl -N -X POST localhost:8000/api/chat/stream -H "Content-Type: application/json" \
      -d '{"text":"乳胶枕多少钱？","user_id":"U1001"}'
 
-# 3) 演示端 / 一体化容器
-streamlit run frontend/app.py
+# 3) 演示端（首屏截图见 docs/assets/ui.png）
+pip install streamlit && streamlit run frontend/app.py    # http://127.0.0.1:8501
 cd deploy && docker compose up -d
 ```
 
